@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Tone Rewriter – Rewrite Any Text in Any Tone</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  :root{
+    --bg:#0f1117;--surface:#1a1d27;--surface2:#22263a;--border:#2e3350;
+    --accent:#6c63ff;--accent2:#a78bfa;--text:#e2e8f0;--muted:#8892b0;
+    --success:#10b981;--danger:#ef4444;
+  }
+  body{background:var(--bg);color:var(--text);font-family:'Segoe UI',system-ui,sans-serif;min-height:100vh;display:flex;flex-direction:column}
+  a{color:var(--accent2);text-decoration:none}
+
+  /* HEADER */
+  header{text-align:center;padding:3rem 1rem 2rem;background:linear-gradient(135deg,#0f1117 0%,#1a1040 100%)}
+  header h1{font-size:clamp(1.8rem,5vw,3rem);font-weight:800;background:linear-gradient(135deg,#6c63ff,#a78bfa,#38bdf8);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+  header p{color:var(--muted);margin-top:.6rem;font-size:1rem;max-width:520px;margin-inline:auto}
+  .badge{display:inline-block;background:#6c63ff22;border:1px solid #6c63ff55;color:var(--accent2);font-size:.75rem;padding:.2rem .7rem;border-radius:99px;margin-top:.8rem}
+
+  /* MAIN */
+  main{flex:1;max-width:960px;width:100%;margin:0 auto;padding:2rem 1rem 3rem}
+
+  /* PROVIDER ROW */
+  .provider-row{display:flex;flex-wrap:wrap;gap:.75rem;align-items:flex-end;margin-bottom:1.5rem}
+  .provider-row label{font-size:.8rem;color:var(--muted);display:block;margin-bottom:.35rem}
+  .provider-row select,.provider-row input[type=text],.provider-row input[type=password]{
+    background:var(--surface);border:1px solid var(--border);color:var(--text);
+    padding:.55rem .85rem;border-radius:.6rem;font-size:.9rem;outline:none;
+    transition:border-color .2s
+  }
+  .provider-row select:focus,.provider-row input:focus{border-color:var(--accent)}
+  .provider-row select{cursor:pointer}
+  .prov-select-wrap{flex:0 0 auto}
+  .apikey-wrap{flex:1;min-width:200px}
+  .apikey-wrap input{width:100%}
+  .save-badge{font-size:.72rem;color:var(--success);margin-left:.5rem;opacity:0;transition:opacity .4s}
+
+  /* TONE BUTTONS */
+  .tone-section{margin-bottom:1.5rem}
+  .tone-section h3{font-size:.8rem;color:var(--muted);margin-bottom:.6rem;text-transform:uppercase;letter-spacing:.05em}
+  .tone-grid{display:flex;flex-wrap:wrap;gap:.5rem}
+  .tone-btn{
+    padding:.45rem 1.1rem;border-radius:.5rem;border:1px solid var(--border);
+    background:var(--surface);color:var(--muted);cursor:pointer;font-size:.875rem;
+    transition:all .18s
+  }
+  .tone-btn:hover{border-color:var(--accent);color:var(--accent2)}
+  .tone-btn.active{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+
+  /* EDITOR */
+  .editor-grid{display:grid;grid-template-columns:1fr 1fr;gap:1.25rem}
+  @media(max-width:640px){.editor-grid{grid-template-columns:1fr}}
+  .editor-box{display:flex;flex-direction:column}
+  .editor-box label{font-size:.8rem;color:var(--muted);margin-bottom:.4rem;display:flex;justify-content:space-between;align-items:center}
+  .char-count{font-size:.75rem;color:var(--border)}
+  textarea{
+    flex:1;min-height:220px;background:var(--surface);border:1px solid var(--border);
+    color:var(--text);border-radius:.75rem;padding:1rem;font-size:.9rem;resize:vertical;
+    outline:none;transition:border-color .2s;font-family:inherit;line-height:1.6
+  }
+  textarea:focus{border-color:var(--accent)}
+  textarea::placeholder{color:var(--border)}
+  .output-area{position:relative}
+  #output{background:var(--surface2);border-style:dashed;min-height:220px;white-space:pre-wrap;word-break:break-word}
+  #output.loading{animation:pulse 1.5s infinite}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.5}}
+  .copy-btn{
+    position:absolute;top:.75rem;right:.75rem;background:var(--surface);
+    border:1px solid var(--border);color:var(--muted);padding:.3rem .75rem;
+    border-radius:.4rem;cursor:pointer;font-size:.78rem;transition:all .18s
+  }
+  .copy-btn:hover{border-color:var(--accent);color:var(--accent2)}
+  .copy-btn.copied{border-color:var(--success);color:var(--success)}
+
+  /* REWRITE BTN */
+  .action-row{display:flex;justify-content:center;gap:1rem;margin:1.5rem 0}
+  .rewrite-btn{
+    background:linear-gradient(135deg,#6c63ff,#a78bfa);color:#fff;border:none;
+    padding:.75rem 2.5rem;border-radius:.7rem;font-size:1rem;font-weight:700;
+    cursor:pointer;transition:opacity .2s,transform .1s;letter-spacing:.02em
+  }
+  .rewrite-btn:hover{opacity:.88;transform:translateY(-1px)}
+  .rewrite-btn:active{transform:translateY(0)}
+  .rewrite-btn:disabled{opacity:.4;cursor:not-allowed;transform:none}
+  .clear-btn{
+    background:transparent;border:1px solid var(--border);color:var(--muted);
+    padding:.75rem 1.5rem;border-radius:.7rem;font-size:.9rem;cursor:pointer;transition:all .2s
+  }
+  .clear-btn:hover{border-color:var(--danger);color:var(--danger)}
+
+  /* STATUS */
+  #status{text-align:center;font-size:.85rem;min-height:1.4rem;margin-bottom:.5rem}
+  #status.error{color:var(--danger)}
+  #status.ok{color:var(--success)}
+
+  /* TIPS */
+  .tips{background:var(--surface);border:1px solid var(--border);border-radius:.75rem;padding:1rem 1.25rem;margin-top:1.5rem;font-size:.82rem;color:var(--muted)}
+  .tips strong{color:var(--accent2)}
+
+  /* DONATE */
+  footer{background:var(--surface);border-top:1px solid var(--border);padding:2.5rem 1rem}
+  .donate-inner{max-width:600px;margin:0 auto;text-align:center}
+  .donate-inner h2{font-size:1.2rem;font-weight:700;margin-bottom:.4rem}
+  .donate-inner p{color:var(--muted);font-size:.85rem;margin-bottom:1.5rem}
+  .wallet-cards{display:flex;flex-wrap:wrap;gap:1rem;justify-content:center}
+  .wallet-card{background:var(--bg);border:1px solid var(--border);border-radius:.75rem;padding:1rem 1.5rem;min-width:240px;text-align:left}
+  .wallet-card .chain{font-size:.75rem;color:var(--accent2);font-weight:700;text-transform:uppercase;letter-spacing:.05em;margin-bottom:.35rem}
+  .wallet-card .addr{font-family:monospace;font-size:.78rem;color:var(--muted);word-break:break-all;cursor:pointer;transition:color .2s}
+  .wallet-card .addr:hover{color:var(--text)}
+  .wallet-card .copy-addr{display:inline-block;margin-top:.5rem;font-size:.72rem;color:var(--border);cursor:pointer;border:1px solid var(--border);padding:.15rem .5rem;border-radius:.3rem;transition:all .2s}
+  .wallet-card .copy-addr:hover{border-color:var(--accent);color:var(--accent2)}
+  .copy-ok{color:var(--success)!important;border-color:var(--success)!important}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>✍️ AI Tone Rewriter</h1>
+  <p>Instantly rewrite any text in the tone you need — professional, casual, persuasive, and more.</p>
+  <span class="badge">🔑 Your API key stays in your browser — never sent to our servers</span>
+</header>
+
+<main>
+  <!-- Provider + API Key -->
+  <div class="provider-row">
+    <div class="prov-select-wrap">
+      <label>AI Provider</label>
+      <select id="providerSelect" onchange="onProviderChange()">
+        <option value="groq">Groq (Free 🔥)</option>
+        <option value="openrouter">OpenRouter</option>
+        <option value="deepseek">DeepSeek</option>
+        <option value="openai">OpenAI</option>
+      </select>
+    </div>
+    <div class="apikey-wrap">
+      <label>API Key <span id="saveBadge" class="save-badge">✓ Saved</span></label>
+      <input type="password" id="apiKeyInput" placeholder="Paste your API key here..." oninput="onKeyInput()" autocomplete="off">
+    </div>
+  </div>
+
+  <!-- Tone Selection -->
+  <div class="tone-section">
+    <h3>Select Tone</h3>
+    <div class="tone-grid" id="toneGrid">
+      <button class="tone-btn active" data-tone="Professional">🏢 Professional</button>
+      <button class="tone-btn" data-tone="Casual">😊 Casual</button>
+      <button class="tone-btn" data-tone="Persuasive">🎯 Persuasive</button>
+      <button class="tone-btn" data-tone="Friendly">🤝 Friendly</button>
+      <button class="tone-btn" data-tone="Academic">🎓 Academic</button>
+      <button class="tone-btn" data-tone="Bold & Direct">⚡ Bold & Direct</button>
+    </div>
+  </div>
+
+  <!-- Editor -->
+  <div class="editor-grid">
+    <div class="editor-box">
+      <label>
+        Original Text
+        <span class="char-count" id="charCount">0 chars</span>
+      </label>
+      <textarea id="inputText" placeholder="Paste or type your text here..." oninput="updateCharCount()"></textarea>
+    </div>
+    <div class="editor-box output-area">
+      <label>Rewritten Text</label>
+      <textarea id="output" readonly placeholder="Your rewritten text will appear here..."></textarea>
+      <button class="copy-btn" id="copyBtn" onclick="copyOutput()">Copy</button>
+    </div>
+  </div>
+
+  <!-- Status -->
+  <div id="status"></div>
+
+  <!-- Action Buttons -->
+  <div class="action-row">
+    <button class="clear-btn" onclick="clearAll()">Clear</button>
+    <button class="rewrite-btn" id="rewriteBtn" onclick="rewrite()">✨ Rewrite</button>
+  </div>
+
+  <!-- Tips -->
+  <div class="tips">
+    💡 <strong>Tips:</strong>
+    Get a free Groq API key at <a href="https://console.groq.com" target="_blank">console.groq.com</a> —
+    no credit card required. Your key is stored locally in your browser and never transmitted to this website.
+  </div>
+</main>
+
+<!-- Donate Footer -->
+<footer>
+  <div class="donate-inner">
+    <h2>☕ Support This Tool</h2>
+    <p>If you find this useful, consider buying me a coffee via crypto!</p>
+    <div class="wallet-cards">
+      <div class="wallet-card">
+        <div class="chain">ETH · ERC-20</div>
+        <div class="addr" id="ethAddr">0x11e764fac3fcd4be16da43a252a62b156e06a632</div>
+        <span class="copy-addr" onclick="copyAddr('ethAddr',this)">Copy Address</span>
+      </div>
+      <div class="wallet-card">
+        <div class="chain">USDT · TRC-20</div>
+        <div class="addr" id="usdtAddr">TSvC67jexputnNHayVR8fpScwFmwvZV8jp</div>
+        <span class="copy-addr" onclick="copyAddr('usdtAddr',this)">Copy Address</span>
+      </div>
+    </div>
+  </div>
+</footer>
+
+<script>
+const PROVIDERS = {
+  groq:       { url:'https://api.groq.com/openai/v1/chat/completions',         model:'llama-3.3-70b-versatile' },
+  openrouter: { url:'https://openrouter.ai/api/v1/chat/completions',           model:'meta-llama/llama-3.3-70b-instruct:free' },
+  deepseek:   { url:'https://api.deepseek.com/v1/chat/completions',            model:'deepseek-chat' },
+  openai:     { url:'https://api.openai.com/v1/chat/completions',              model:'gpt-4o-mini' },
+};
+
+let selectedTone = 'Professional';
+
+// Tone buttons
+document.querySelectorAll('.tone-btn').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    document.querySelectorAll('.tone-btn').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    selectedTone = btn.dataset.tone;
+  });
+});
+
+// Char count
+function updateCharCount(){
+  const n = document.getElementById('inputText').value.length;
+  document.getElementById('charCount').textContent = n+' chars';
+}
+
+// Provider change — load saved key
+function onProviderChange(){
+  const p = document.getElementById('providerSelect').value;
+  const saved = localStorage.getItem('apikey_'+p)||'';
+  document.getElementById('apiKeyInput').value = saved;
+  document.getElementById('saveBadge').style.opacity = saved?'1':'0';
+}
+
+// Save key on input
+function onKeyInput(){
+  const p = document.getElementById('providerSelect').value;
+  const key = document.getElementById('apiKeyInput').value.trim();
+  if(key){
+    localStorage.setItem('apikey_'+p, key);
+    const badge = document.getElementById('saveBadge');
+    badge.style.opacity='1';
+    clearTimeout(badge._t);
+    badge._t = setTimeout(()=>badge.style.opacity='0',2000);
+  }
+}
+
+// Load on page load
+window.addEventListener('DOMContentLoaded',()=>{
+  onProviderChange();
+});
+
+// Rewrite
+async function rewrite(){
+  const inputText = document.getElementById('inputText').value.trim();
+  if(!inputText){ setStatus('Please enter some text first.','error'); return; }
+
+  const provider = document.getElementById('providerSelect').value;
+  const apiKey = document.getElementById('apiKeyInput').value.trim() || localStorage.getItem('apikey_'+provider)||'';
+  if(!apiKey){ setStatus('Please enter your API key.','error'); return; }
+
+  const cfg = PROVIDERS[provider];
+  const btn = document.getElementById('rewriteBtn');
+  const out = document.getElementById('output');
+
+  btn.disabled = true;
+  out.value = '';
+  out.classList.add('loading');
+  setStatus('Rewriting...','');
+
+  const systemPrompt = `You are a professional writing assistant. Rewrite the user's text in a ${selectedTone} tone. Keep the core meaning intact. Return only the rewritten text — no explanations, no preamble.`;
+
+  try{
+    const headers = {
+      'Content-Type':'application/json',
+      'Authorization':'Bearer '+apiKey,
+    };
+    if(provider==='openrouter'){
+      headers['HTTP-Referer'] = window.location.href;
+      headers['X-Title'] = 'AI Tone Rewriter';
+    }
+    const res = await fetch(cfg.url,{
+      method:'POST',
+      headers,
+      body:JSON.stringify({
+        model:cfg.model,
+        messages:[
+          {role:'system',content:systemPrompt},
+          {role:'user',content:inputText}
+        ],
+        temperature:0.7,
+        max_tokens:2048,
+      })
+    });
+
+    if(!res.ok){
+      const err = await res.json().catch(()=>({}));
+      throw new Error(err?.error?.message || 'HTTP '+res.status);
+    }
+
+    const data = await res.json();
+    const result = data.choices?.[0]?.message?.content||'';
+    out.value = result;
+    setStatus('Done ✓','ok');
+  }catch(e){
+    setStatus('Error: '+e.message,'error');
+  }finally{
+    btn.disabled=false;
+    out.classList.remove('loading');
+  }
+}
+
+function setStatus(msg,type){
+  const el=document.getElementById('status');
+  el.textContent=msg;
+  el.className=type;
+}
+
+function copyOutput(){
+  const val=document.getElementById('output').value;
+  if(!val)return;
+  navigator.clipboard.writeText(val).then(()=>{
+    const btn=document.getElementById('copyBtn');
+    btn.textContent='Copied!';
+    btn.classList.add('copied');
+    setTimeout(()=>{btn.textContent='Copy';btn.classList.remove('copied')},2000);
+  });
+}
+
+function clearAll(){
+  document.getElementById('inputText').value='';
+  document.getElementById('output').value='';
+  document.getElementById('charCount').textContent='0 chars';
+  setStatus('','');
+}
+
+function copyAddr(id,el){
+  const addr=document.getElementById(id).textContent;
+  navigator.clipboard.writeText(addr).then(()=>{
+    el.textContent='Copied!';el.classList.add('copy-ok');
+    setTimeout(()=>{el.textContent='Copy Address';el.classList.remove('copy-ok')},2000);
+  });
+}
+</script>
+</body>
+</html>
